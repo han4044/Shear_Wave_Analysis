@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home</title>
+</head>
+
+<body>
+    <!-- page head-->
+    <h1>Shear Wave Analysis Tool</h1>
+
+    <!-- Upload and submit files-->
+    <form id="uploadForm" action="/upload_and_display" method="post" enctype="multipart/form-data">
+
+        <!--Choose files to upload-->
+        <input type="file" id="fileInput" name="files[]" multiple>
+
+        <!-- Input test properties-->
+        <label for="test">Test:</label>
+        <input type="text" id="test" name="test" placeholder="Test type">
+
+        <label for="date">Date:</label>
+        <input type="text" id="date" name="date" placeholder="date">
+
+        <label for="density">Density:</label>
+        <input type="text" id="density" name="density" placeholder="density(pcf)">
+
+        <label for="distance">Distance:</label>
+        <input type="text" id="distance" name="distance" placeholder="distance(m)">
+
+        <label for="poissons_ratio">Poisson's ratio:</label>
+        <input type="text" id="poissons_ratio" name="poissons_ratio" placeholder="Poisson's ratio">
+
+        <!--Submit button for test data and information-->
+        <button type="submit" name="submit">Submit</button>
+    </form>
+    <div id="fileList"></div> <!-- Optional: Display selected file names -->
+    
+    <script>
+        document.getElementById('fileInput').onchange = function() {
+            const fileList = document.getElementById('fileList');
+            fileList.innerHTML = ''; // Clear current file list
+            for (let i = 0; i < this.files.length; i++) {
+                fileList.innerHTML += (i + 1) + ': ' + this.files[i].name + '<br>';
+            }
+        };
+        </script>
+    
+
+    <!-- Display the image using the base64 data passed to the template --> 
+    <h1>Original Output Signals</h1>
+    <img src="data:image/png;base64,{{ original_image_base64 }}" alt="Original Output Signals">
+
+    <!-- Initialize the table to save FA index and velocities --> 
+    <table border="1">
+        <tr>
+            <th>Stage</th>
+            <th>FA_Index</th>
+            <th>Shear Wave Velocity (m/s)</th>
+        </tr>
+        {% if options|length ==0 %}
+        <tr>
+        </tr>
+        {% else %}
+            {% for row in data %}
+            <tr>
+                <td>{{ row[0] }}</td>
+                <td>{{ row[1] }}</td>
+                <td>{{ row[2] }}</td>
+            </tr>
+            {% endfor %}
+        {% endif %}
+    </table>
+
+    <!-- Choose stage to do detailed analysis -->
+    <form id="StageSelection" action="/single_analysis" method="post">
+        <label for="stages">Current Stage:</label>
+        <select name="stages" id="stages">
+            {% if options|length ==0 %}
+                <option value="" disabled selected>Please upload files</option> <!-- Default display text -->
+            {% else %}
+                <option value="" disabled selected>Choose the stage you want to analyze</option> <!-- Default display text -->
+                {% for option in options %}
+                    <option value="{{ option }}">Stage {{ option }}</option>
+                 {% endfor %}
+            {% endif %}
+        </select>
+
+        <!-- The highpass and lowpass filter -->
+        <input type="checkbox" id="HighPassFilter" name = 'HighPassFilter' onclick="toggleInput()"> High Pass Filter
+        <input type="text" id="HighPassFilterValue" name="HighPassFilterValue" placeholder="(e.g., 100 for 100Hz)" disabled>
+
+        <input type="checkbox" id="LowPassFilter" name = 'LowPassFilter' onclick="toggleInput()"> Low Pass Filter
+        <input type="text" id="LowPassFilterValue" name="LowPassFilterValue" placeholder="(e.g., 20000 for 20kHz)" disabled>
+
+        <label for="FA_index">FA Index:</label>
+        <input type="number" id="FA_index" name="FA_index" placeholder="(Default:500)">
+
+        <button type="submit" name="apply">Apply</button>
+    </form>
+    <script>
+        function submitForm() {
+            document.getElementById('StageSelection').submit();
+        }
+    </script>
+    <script>
+        function toggleInput() {
+            // Get the checkbox and the input field elements
+            var checkbox_hp = document.getElementById('HighPassFilter');
+            var input_hp = document.getElementById('HighPassFilterValue');
+
+            var checkbox_lp = document.getElementById('LowPassFilter');
+            var input_lp = document.getElementById('LowPassFilterValue');
+    
+            // Toggle the 'disabled' state of the input field
+            input_hp.disabled = !checkbox_hp.checked;
+            input_lp.disabled = !checkbox_lp.checked;
+        }
+    </script>
+    
+
+    <!-- Display the image using the base64 data passed to the template --> 
+    <img src="data:image/png;base64,{{ single_signal_image_base64 }}" alt="Single Signal Analysis">
+
+</body>
+
+</html>
