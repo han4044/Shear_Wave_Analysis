@@ -1,0 +1,191 @@
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(45deg, #E84A27, #13294B);
+    background-attachment: fixed; /* This fixes the background relative to the viewport */
+    font-family: 'Poppins', sans-serif;
+    color: #ffffff; /* Set text color to white */
+}
+
+/* Additional styling for the header area */
+.main-header {
+    background-color: transparent;  /* Light grey background */
+    color: #F8FAFC;
+}
+
+.main-header h1 {
+    text-align: center; /* Centers the heading text */
+    font-size: 2.5em; /* Makes the font size larger */
+    margin-top: 20px; /* Adds space at the top of the header */
+    margin-bottom: 10px; /* Adds space below the header */
+}
+
+.main-header h2 {
+    text-align: center; /* Centers the heading text */
+    font-size: 1.3em; /* Makes the font size larger */
+    margin-top: 2px; /* Adds space at the top of the header */
+    margin-bottom: 2px; /* Adds space below the header */
+}
+
+.main-header h3 {
+    text-align: center; /* Centers the heading text */
+    font-size: 0.7em; /* Makes the font size larger */
+    margin-top: 2px; /* Adds space at the top of the header */
+    margin-bottom: 2px; /* Adds space below the header */
+    color: #D2D2D2; /* Sets the text color */
+}
+
+.file-upload-btn {
+    display: inline-block;
+    padding: 5px 15px;
+    background: linear-gradient(45deg, #1E3877, #1D58A7);
+    color: white;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+    font-size: 12px; /* Optional: Adjust font size as needed */
+    font-family: 'Poppins', sans-serif;
+    transition: background-color 0.3s ease;
+}
+
+.file-upload-btn:hover {
+    background: linear-gradient(45deg, #1D58A7,#1E3877);
+}
+
+
+.container {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr); /* Creates a 4-column layout */
+    gap: 5px; /* Space between grid items */
+}
+
+/* Common styles for all blocks */
+.block {
+    display: flex;
+    flex-direction: column; /* Stack the child elements vertically */
+    justify-content: center;
+    align-items: center;
+    margin:5px;
+    padding: 10px; /* Add some padding inside the blocks */
+    background-color: transparent;  /* Example background color: light grey */
+    border-radius: 10px; /* Rounds the corners of all blocks */
+    border: 2px solid #D2D2D2; /* Example: 2px solid black border */
+}
+
+.input-container {
+    display: flex;
+    justify-content: space-between; /* Adjust as needed */
+    align-items: center;
+    margin: 5px 0; /* Add some vertical spacing between input containers */
+    width: 100%; /* Adjust the width as needed */
+}
+
+.input-container label {
+    margin-right: 10px; /* Space between label and input */
+}
+
+/* Specific styles for individual blocks */
+#block1 {
+    grid-column: 1 ; /* Span block1 across the first two columns */
+    grid-row: 1/10; /* Position block1 in the first row */
+    display: flex; /* Apply Flexbox to the container */
+    align-items: center; /* Align items vertically */
+    justify-content: space-between; /* Distribute space between items */
+}
+
+#block2 {
+    grid-column: 2/3;
+    grid-row: 1/10;
+    display: flex; /* Apply Flexbox to the container */
+    align-items: center; /* Align items vertically */
+    justify-content: space-between; /* Distribute space between items */
+}
+
+#block3 {
+    grid-column: 3/4;
+    grid-row: 1/10;
+    display: flex; /* Apply Flexbox to the container */
+    align-items: center; /* Align items vertically */
+    justify-content: space-between; /* Distribute space between items */
+}
+
+#block4 {
+    grid-column: 4;
+    grid-row: 1/10;
+    font-size: 13px; 
+    display: flex; /* Apply Flexbox to the container */
+    align-items: center; /* Align items vertically */
+    justify-content: space-between; /* Distribute space between items */
+}
+
+#block5 {
+    grid-column: 1/5;
+    grid-row: 11/20;
+    display: flex; /* Apply Flexbox to the container */
+    align-items: center; /* Align items vertically */
+    justify-content: space-between; /* Distribute space between items */
+}
+
+#block6 {
+    grid-column: 1/5;
+    grid-row: 21/50;
+    display: flex; /* Apply Flexbox to the container */
+    align-items: center; /* Align items vertically */
+    justify-content: space-between; /* Distribute space between items */
+}
+
+.logo-left, .logo-right {
+    position: absolute;
+    top: 15px;
+    bottom: 15px;
+    width: 200px;
+}
+
+.logo-right {
+    right: 10px;
+}
+
+.logo-left {
+    left: 10px;
+}
+
+button {
+    border: none;
+    border-radius: 5px;
+    background: linear-gradient(45deg, #1E3877, #1D58A7);
+    color: white;
+    padding: 5px 15px; /* Add padding around the text */
+    font-family: 'Poppins', sans-serif; /* Assign a font to the button text */
+    font-size: 12px; /* Optional: Adjust font size as needed */
+    transition: background-color 0.3s ease; /* Smooth transition for hover effect */
+}
+
+button:hover {
+    background: linear-gradient(45deg, #1D58A7, #1E3877);
+    cursor: pointer;
+}
+
+/* Style for disabled buttons */
+button:disabled {
+    background: linear-gradient(45deg, #666, #999); /* Dull/grayed-out background */
+    color: #ccc; /* Lighter text color to indicate it's disabled */
+    cursor: not-allowed; /* Cursor to indicate the button is not clickable */
+}
+
+/* Optional: Style for hover effect on enabled buttons */
+button:not(:disabled):hover {
+    background: linear-gradient(45deg, #1D58A7, #1E3877);
+    cursor: pointer;
+}
+
+input::placeholder {
+    font-family: 'Poppins', sans-serif; /* Specify the font for the placeholder */
+}
+
+#stages {
+    font-family: 'Poppins', sans-serif;
+}
+
+

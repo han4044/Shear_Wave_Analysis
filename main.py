@@ -1,9 +1,6 @@
-from flask import Flask, request, render_template, redirect, url_for, session,render_template_string
-from flask_wtf import FlaskForm
-from wtforms import FileField, SubmitField
+from flask import Flask, request, render_template, redirect, url_for, session,Response
 from werkzeug.utils import secure_filename
 import os
-from wtforms.validators import InputRequired
 import pandas as pd
 import numpy as np
 from multiprocessing import Process
@@ -15,17 +12,10 @@ import matplotlib.pyplot as plt
 import glob 
 from matplotlib.offsetbox import AnchoredText
 from scipy.signal import butter, lfilter
-'''
-Several things to improve:
-1. Reset-button?? - Clear up all the folders
-2. Following current stage, you should display the current stage you are analyzing and also the filters applied
-3. The logic should be:
-# Before the submit button is clicked, nothing else can be selected
-# After the submit button is clicked, it should be disabled with all other places editable
-# Therefore should be a reset-button clear up all the folders and make everything goes back to the first rule in logic
-4. Now you have to selected the current stage everytime to play with the filters and first arriavl index
-Is there a way to fix the stage while playing around with the numbers there??
-'''
+import pickle
+import csv
+import io
+
 '''
 In web development, choosing between GET and POST depends on the action being performed: 
 use GET when you're requesting data and POST when you're submitting data to be processed.
@@ -104,7 +94,7 @@ def read_single_file(data):
 
     return time,inputsignal,outputsignal
 
-def check_all_without_arrival(time,outputsignal,gap=0.3,flip = False,location = 'bottom',test = 'geosynthetics',date = 'today'):
+def check_all(time,outputsignal,FA = None,gap=0.3,flip = False,date = 'today',download = False):
     
     # Normalize the output signal
     output_norm = np.zeros((outputsignal.shape))
@@ -117,10 +107,21 @@ def check_all_without_arrival(time,outputsignal,gap=0.3,flip = False,location = 
         
     
     # Visualization
-    fig5, ax5 = plt.subplots(figsize=(5,7))
-
-    ax5.set_xlabel('time (ms)')
-    ax5.set_ylabel('input(volts)', color='tab:gray')
+    fig5, ax5 = plt.subplots(figsize=(3,4))
+    fig5.patch.set_alpha(0.0)
+    ax5.patch.set_alpha(1.0)
+    if download == True:
+        ax5.set_xlabel('time (ms)',color = 'black')
+        ax5.tick_params(axis='x', colors='black')  # Setting the x-tick labels to white
+    else:
+        ax5.set_xlabel('time (ms)',color = 'white')
+        ax5.tick_params(axis='x', colors='white')  # Setting the x-tick labels to white
+        
+    
+    ax5.set_xticks([0,0.5,1.0,1.5,2.0])
+    ax5.set_ylabel('')
+    ax5.set_yticklabels('')
+    # ax5.set_ylabel('input(volts)', color='tab:gray')
     # ax5.set_xlim([0, 0.0015])
     flip_sign = 1
     if flip == True:
@@ -128,19 +129,23 @@ def check_all_without_arrival(time,outputsignal,gap=0.3,flip = False,location = 
         
     for n in range(output_norm.shape[0]):
         ax5.plot(time[n]*1000, flip_sign * output_norm[n]-gap*n)
-        ax5.set_xticks([0,0.5,1.0,1.5,2.0])
-        ax5.set_ylabel('')
-        ax5.set_yticklabels('')
+
+        if FA != None:
+            ax5.plot(time[n][FA[n]]*1000, \
+                     flip_sign * output_norm[n][FA[n]]-gap*n,'o',\
+                        markersize=5,color = "black" )
     
-    ax5.set_title("{} Location, {}".format(location,test))
+    # ax5.set_title("{}".format(test),color = 'white')
     ax5.set_xlim(0,2)
     text_box = AnchoredText(date, frameon=True, loc=4, pad=0.5)
     plt.setp(text_box.patch, facecolor='white', alpha=0.5)
     plt.gca().add_artist(text_box)
     plt.grid(which='major')
+    fig5.tight_layout()  # otherwise the right y-label is slightly clipped
     
     buf = BytesIO()
-    plt.savefig(buf,format = 'png')
+    fig5.savefig(buf,format = 'png')
+    
     plt.close()
     buf.seek(0)
     original_image_base64 = base64.b64encode(buf.getvalue()).decode('utf-8')
@@ -200,94 +205,110 @@ def check_single(time,inputsignal,outputsignal,distance,\
     if display:
         '''Visualization'''
         fig, ((ax1, ax3), (ax4,ax5)) = plt.subplots(2, 2,figsize=(10,5))
+        fig.patch.set_alpha(0.0)
+        ax1.patch.set_alpha(1.0)
+        ax3.patch.set_alpha(1.0)
+        ax4.patch.set_alpha(1.0)
+        ax5.patch.set_alpha(1.0)
 
         '''Top Left figure: Time domain of original input and output signal'''
-        ax1.set_xlabel('time (us)')
-        ax1.set_ylabel('Magnitude', color='tab:gray')
-        ax1.plot(time, inputsignal, color='tab:gray')
-        ax1.tick_params(axis='y', labelcolor='tab:gray')
+        ax1.set_xlabel('time (us)',color = 'white')
+        # ax1.set_ylabel('Magnitude', color='tab:gray')
+        ax1.plot(time, inputsignal,label = 'Input Signal',color = '#13294B')
+        # ax1.tick_params(axis='y', labelcolor='tab:gray')
+        ax1.tick_params(axis='x', colors='white')  # Setting the x-tick labels to white
         ax1.set_xlim([0, 2000])
+        ax1.set_ylabel('')
+        ax1.set_yticklabels('')
 
         ax2 = ax1.twinx()  # instantiate a second axes that shares the same x-axis
 
-        ax2.plot(time,outputsignal,color = 'red',label = 'Origincal Signal')
+        ax2.plot(time,outputsignal,label = 'Original Signal',color = '#FF5F05')
         helper = np.ones(len(outputsignal))
         helper = helper*np.average(outputsignal[0:250])
         ax2.plot(time, helper,'--',color = 'black')
 
-        ax2.plot(time[first_arrival], outputsignal[first_arrival], 'x',markersize=10 )
+        ax2.plot(time[first_arrival], outputsignal[first_arrival], 'o',markersize=7 ,color = '#13294B')
         curr_velocity = np.round(distance/time[first_arrival]*1000000,2) # in m/s
-        ax2.text(time[first_arrival], outputsignal[first_arrival],'{} m/s'.format(curr_velocity),fontsize=15)
+        ax2.text(time[first_arrival], outputsignal[first_arrival],'{} m/s'.format(curr_velocity),fontsize=13)
+        ax2.set_ylabel('')
+        ax2.set_yticklabels('')
+        ax1.legend(loc = 'best')
+        ax2.legend(loc = 'best')
 
         '''Top Right Figure: Frequency domain of original signal'''
         pos_freqs = freq_fft_array[:] > 0
 
         stemlines = ax3.stem(freq_fft_array[pos_freqs]/1000, output_fft_array[pos_freqs])
-        stemlines[0].set_color('black')  # Stems
-        stemlines[2].set_color('black') # Baseline
-        stemlines[1].set_color('black')   # Markers
+        stemlines[0].set_color('#13294B')  # Stems
+        stemlines[2].set_color('#13294B') # Baseline
+        stemlines[1].set_color('#13294B')   # Markers
 
-        ax3.set_xlabel('Frequency (kHz)')
+        ax3.set_xlabel('Frequency (kHz)',color = 'white')
+        ax3.tick_params(axis='x', colors='white')  # Setting the x-tick labels to white
+        ax3.tick_params(axis='y', colors='white')  # Setting the x-tick labels to white
         ax3.set_xlim(0, 20)
-        ax3.set_ylabel('Magnitude')
+        ax3.set_ylabel('Magnitude',color = 'white')
 
         if highpasson == True and lowpasson == True: 
-            ax3.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
-            ax3.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
+            ax3.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
+            ax3.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
         
         elif highpasson == False and lowpasson == True:
-            ax3.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
+            ax3.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
         
         elif highpasson == True and lowpasson == False:
-            ax3.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
+            ax3.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
 
         '''Bottom Left Figure: Time domain of filtered output signal'''
-        ax4.set_xlabel('time (us)')
-        ax4.set_ylabel('Magnitude', color='tab:gray')
-        ax4.plot(time, inputsignal, color='tab:gray')
-        ax4.tick_params(axis='y', labelcolor='tab:gray')
+        ax4.set_xlabel('time (us)',color = 'white')
+        # ax4.set_ylabel('Magnitude', color='tab:gray')
+        ax4.plot(time, inputsignal,color = '#13294B',label = 'Input Signal',)
+        # ax4.tick_params(axis='y', labelcolor='tab:gray')
         ax4.set_xlim([0, 2000])
+        ax4.tick_params(axis='x', colors='white')  # Setting the x-tick labels to white
+        ax4.set_yticklabels('')
 
         ax6 = ax4.twinx()  # instantiate a second axes that shares the same x-axis
-        ax6.plot(time, output_post_array, color='tab:green',label = 'Filtered Signal')
+        ax6.plot(time, output_post_array, label = 'Filtered Signal',color = '#FF5F05')
         helper = np.ones(len(output_post_array))
         helper = helper*np.average(output_post_array[0:250])
         ax6.plot(time, helper,'--',color = 'black')
+        ax6.set_yticklabels('')
 
-        ax6.plot(time[first_arrival], output_post_array[first_arrival], 'x',markersize=10 )
+        ax6.plot(time[first_arrival], output_post_array[first_arrival], 'o',markersize=7 ,color = '#13294B' )
         curr_velocity = np.round(distance/time[first_arrival]*1000000,2) # in m/s
         ax6.text(time[first_arrival], output_post_array[first_arrival],'{} m/s'.format(curr_velocity),fontsize=15)
-        
+        ax4.legend(loc = 'best')
+        ax6.legend(loc = 'best')
 
         '''Bottom Right figure: Frequency domain (Filtered Signal)'''
         # Select only the positive frequencies for plotting
         pos_freqs_post = freq_post_fft_array[:] > 0
 
         stemlines = ax5.stem(freq_post_fft_array[pos_freqs_post]/1000, output_post_fft_array[pos_freqs_post])
-        stemlines[0].set_color('black')  # Stems
-        stemlines[2].set_color('black') # Baseline
-        stemlines[1].set_color('black')   # Markers
+        stemlines[0].set_color('#13294B')  # Stems
+        stemlines[2].set_color('#13294B') # Baseline
+        stemlines[1].set_color('#13294B')   # Markers
 
         if highpasson == True and lowpasson == True:
-            ax5.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
-            ax5.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
+            ax5.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
+            ax5.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
 
         elif highpasson == False and lowpasson == True:
-            ax5.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
+            ax5.plot([lowpass/1000, lowpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
         
         elif highpasson == True and lowpasson == False:
-            ax5.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=3,color = 'red')
+            ax5.plot([highpass/1000, highpass/1000], [0, np.nanmax(output_post_fft_array[:])], 'k--', linewidth=1.5,color = '#FF5F05')
 
-        ax5.set_xlabel('Frequency (kHz)')
+        ax5.set_xlabel('Frequency (kHz)',color = 'white')
         ax5.set_xlim(0, 20)
-        ax5.set_ylabel('Magnitude')
+        ax5.tick_params(axis='x', colors='white')  # Setting the x-tick labels to white
+        ax5.tick_params(axis='y', colors='white')  # Setting the x-tick labels to white
+        ax5.set_ylabel('Magnitude',color = 'white')
 
         fig.tight_layout()  # otherwise the right y-label is slightly clipped
-        # fig.suptitle('stage{}'.format(stage))
-        plt.grid(which = 'major')
-        plt.legend()
-        plt.minorticks_on()
-        plt.grid(which = 'minor',color='#EEEEEE', linestyle=':', linewidth=1.8)
+
         buf = BytesIO()
         plt.savefig(buf,format = 'png')
         plt.close()
@@ -295,52 +316,89 @@ def check_single(time,inputsignal,outputsignal,distance,\
         single_signal_base64 = base64.b64encode(buf.getvalue()).decode('utf-8')
         buf.close()
     
-    return single_signal_base64,curr_velocity
+    return single_signal_base64,curr_velocity,output_post_array
+
+def save_base64_image(image_id,image):
+    image_path = os.path.join(app.config['ORIGINAL_IMAGES'],image_id)
+    with open(image_path,'w') as file:
+        file.write(image)
+    
+    session[image_id] = image_id
+    return
 
 @app.route('/logout')
 def logout():
     session.clear()  # This clears the session
+    clear_static_folder(app.config['UPLOAD_FILES_FOLDER'])
+    clear_static_folder(app.config['ORIGINAL_IMAGES'])
+    clear_static_folder(app.config['SINGLE_SIGNAL_IMAGES'])
     return redirect(url_for('index'))  # Redirect the user to the index page or a login page
 
 @app.route('/', methods=['GET',"POST"])
 def index():
     # Whenever you open the browser, clear up the session
-    # session.clear()
+   
+    original_image = None
+    original_image_to_download = None
 
-    original_image_base64 = None
-    single_signal_image_base64 = None
+    single_signal_image = None
+
+    updated_image = None
+    updated_image_to_download = None
+
     options = []
-    data = session.get('data',None)
+    data = []
 
-    original_image_base64_id = session.get('original_image_id', None)
-    if original_image_base64_id != None:
+    original_image_id = session.get('original_image_id', None)
+    if original_image_id != None:
     # if 'submit' in request.form:
         # Retrieve the base64 image data from server-side storage
-        original_image_path = os.path.join(app.config['ORIGINAL_IMAGES'],original_image_base64_id)
+        original_image_path = os.path.join(app.config['ORIGINAL_IMAGES'],original_image_id)
         with open(original_image_path, 'r') as file:
-            original_image_base64 = file.read()
+            original_image = file.read()
 
         num_of_files = session.get('num_of_files')
         options = range(1, num_of_files + 1)
+        data = session.get('data')
 
-    single_signal_image_base64_id = session.get('single_signal_image_id',None)
-    if single_signal_image_base64_id != None:
+    single_signal_image_id = session.get('single_signal_image_id',None)
+    if single_signal_image_id != None:
         # Retrieve the base64 image data from server-side storage
-        single_signal_image_base64_path = os.path.join(app.config['SINGLE_SIGNAL_IMAGES'],single_signal_image_base64_id)
+        single_signal_image_base64_path = os.path.join(app.config['SINGLE_SIGNAL_IMAGES'],single_signal_image_id)
         with open(single_signal_image_base64_path, 'r') as file:
-            single_signal_image_base64 = file.read()
+            single_signal_image = file.read()
+    
+    updated_image_id = session.get('updated_image_id',None)
+    if updated_image_id != None:
+        updated_image_path = os.path.join(app.config['ORIGINAL_IMAGES'],updated_image_id)
+        with open(updated_image_path, 'r') as file:
+            updated_image = file.read()
 
-    return render_template('index.html',original_image_base64 = original_image_base64, \
-                           options = options,single_signal_image_base64 = single_signal_image_base64,\
-                            data = data)
+    # For download usage
+    original_image_id_to_download = session.get('original_image_id_to_download', None)
+    if original_image_id_to_download != None:
+        original_image_to_download_path = os.path.join(app.config['ORIGINAL_IMAGES'],original_image_id_to_download)
+        with open(original_image_to_download_path, 'r') as file:
+            original_image_to_download = file.read()
+    
+    updated_image_id_to_download = session.get('original_image_id_to_download', None)
+    if updated_image_id_to_download != None:
+        updated_image_to_download_path = os.path.join(app.config['ORIGINAL_IMAGES'],updated_image_id_to_download)
+        with open(updated_image_to_download_path, 'r') as file:
+            updated_image_to_download = file.read()
+
+    return render_template('index.html',original_image = original_image, \
+                           options = options,single_signal_image = single_signal_image,\
+                            data = data, updated_image = updated_image,\
+                                original_image_to_download = original_image_to_download,\
+                                    updated_image_to_download = updated_image_to_download)
 
 @app.route('/upload_and_display', methods=['GET',"POST"])
 def upload_and_display():
-    # if request.method == 'POST' and 'submit' in request.form:
 
-    session['submit'] = True
-    # Load files
+    # Function 1: Save all the uploaded files into static/files (folder)
     uploaded_files = request.files.getlist('files[]')
+    
     num_of_files = 0
     for file in uploaded_files:
         if file:
@@ -348,40 +406,67 @@ def upload_and_display():
             file_path = os.path.join(app.config['UPLOAD_FILES_FOLDER'] ,filename)
             file.save(file_path)
             num_of_files += 1
+    
+    # Extract data from the files uploaded
     time,_,outputsignal,csv_files = get_files(app.config['UPLOAD_FILES_FOLDER'])
-    session['num_of_files'] = num_of_files
-    session['csv_files'] = csv_files
 
+    # Save the outputsignal into an array so that it can be dynamically updated for the updated signal plot
+    # To do this, similar to the image, we keep the id of the array instead of directly store it into session
+    # Because it is too much information for the session
+    time_array_path = os.path.join(app.config['ORIGINAL_IMAGES'],'time_array.pkl')
+    output_array_path = os.path.join(app.config['ORIGINAL_IMAGES'],'output_array.pkl')
+    #dynamic_output_path = os.path.join(app.config['ORIGINAL_IMAGES'],'dynamic_output_array.pkl')
+
+    with open(time_array_path, 'wb') as f:
+        pickle.dump(time, f)
+
+    with open(output_array_path, 'wb') as f:
+        pickle.dump(outputsignal, f)
+
+    
+    # Store the reference in the session
+    session['time_array_filepath'] = time_array_path
+    session['output_array_filepath'] = output_array_path
+
+    # Function 2: Save the number of files into session[‘num_of_files’] and create options for the dropdown menu
+    session['num_of_files'] = num_of_files
     options = range(1, num_of_files + 1)
 
-    # session['data'] = []
+    # Function 3: Save the ordered file names into session[‘csv_files’]
+    session['csv_files'] = csv_files
+
+    # Function 4: Initialize the data table into session[‘data’]
+    session['data'] = []
     for option in options:
         session['data'].append([option,500,250])
-
+    
     # Load test properties
     for info in TEST_INFO:
         session[info] = request.form[info]
     
     # Plot the image and save it to folder
-    original_image_base64 = check_all_without_arrival(time,outputsignal,\
-                                                test=session.get('test'),date = session.get('date'))
+    original_image_base64 = check_all(time,outputsignal,date = session.get('date'))
+    original_image_base64_to_download = check_all(time,outputsignal,date = session.get('date'),download=True)
     
-     # Generate a unique ID or filename for the image
-    image_id = 'original_image_id'
+    save_base64_image('original_image_id',original_image_base64)
+    save_base64_image('original_image_id_to_download',original_image_base64_to_download)
 
-    # Save the base64 image data in a server-side storage
-    # This could be a file system, database, or any other server-side storage solution
-    original_image_path = os.path.join(app.config['ORIGINAL_IMAGES'],image_id)
-    with open(original_image_path, 'w') as file:
-        file.write(original_image_base64)
+    FA = []
+    for item in session['data']:
+        FA.append(item[1])
 
-    # Store only the image ID in the session
-    session['original_image_id'] = image_id
+    updated_image_base64 = check_all(time,outputsignal,FA=FA,date = session.get('date'))
+    updated_image_base64_to_download = check_all(time,outputsignal,FA=FA,date = session.get('date'),download=True)
+    
+    save_base64_image('updated_image_id',updated_image_base64)
+    save_base64_image('updated_image_id_to_download',updated_image_base64_to_download)
 
     return redirect(url_for('index'))
 
 @app.route('/single_analysis',methods=['GET',"POST"])
 def single_analysis():
+
+    # Function 1: Create detailed plot for the stage you want to analyze
     selected_option = request.form.get('stages')
     csv_files = session.get('csv_files')
 
@@ -408,15 +493,11 @@ def single_analysis():
     else:
         first_arrival = int(first_arrival)
 
-    single_signal_base64,velocity = check_single(time,inputsignal,outputsignal,distance=distance,\
+    single_signal_base64,velocity,output_post_array = check_single(time,inputsignal,outputsignal,distance=distance,\
                                         highpasson = highpasson,lowpasson = lowpasson,\
                                             highpass = highpass, lowpass = lowpass,\
                                                 first_arrival = first_arrival)
-
-    session['data'][int(selected_option)-1][1] = first_arrival
-    session['data'][int(selected_option)-1][2] = velocity
-    session.modified = True
-    
+        
     image_id = 'single_signal_image_id'
     single_signal_image_path = os.path.join(app.config['SINGLE_SIGNAL_IMAGES'],image_id)
     with open(single_signal_image_path, 'w') as file:
@@ -424,8 +505,87 @@ def single_analysis():
     
     session['single_signal_image_id'] = image_id
 
+    # Function 2: Update the data with FA index and shear wave velocity
+    session['data'][int(selected_option)-1][1] = first_arrival
+    session['data'][int(selected_option)-1][2] = velocity
+    session.modified = True
+
+    # Function 3: Update the overall plot
+    time_array_filepath = session.get('time_array_filepath') 
+    if time_array_filepath and os.path.exists(time_array_filepath):
+        with open(time_array_filepath, 'rb') as f:
+            time_array = pickle.load(f)
+
+    output_array_filepath = session.get('output_array_filepath') 
+    if output_array_filepath and os.path.exists(output_array_filepath):
+        with open(output_array_filepath, 'rb') as f:
+            dynamic_output = pickle.load(f)
+    
+    # Now replace the corresponding outputsignal with filter ones
+    # Get the FA_index for plotting
+
+    dynamic_output[int(selected_option)-1,:] = output_post_array
+
+    with open(output_array_filepath, 'wb') as f:
+        pickle.dump(dynamic_output, f)
+
+    FA = []
+    for item in session['data']:
+        FA.append(item[1])
+
+    updated_image_base64 = check_all(time_array,dynamic_output,FA=FA,date = session.get('date'))
+     # Generate a unique ID or filename for the image
+    image_id = 'updated_image_id'
+
+    # Save the base64 image data in a server-side storage
+    # This could be a file system, database, or any other server-side storage solution
+    updated_image_path = os.path.join(app.config['ORIGINAL_IMAGES'],image_id)
+    with open(updated_image_path, 'w') as file:
+        file.write(updated_image_base64)
+
+    # Store only the image ID in the session
+    session['updated_image_id'] = image_id
+
     return redirect(url_for('index'))
 
+@app.route('/download-csv')
+def download_csv():
+    # Create an in-memory output file
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    stage,FA,velocity = [],[],[]
+    if len(session['data']) != 0:
+        for item in session['data']:
+            stage.append(item[0])
+            FA.append(item[1])
+            velocity.append(item[2])
+    
+    density = float(session.get('density'))
+    poisson_ratio = float(session.get('poissons_ratio'))
+    G = density* 16.02 * np.square(velocity) / 1000000 # Unit: MPa
+    G2 = G/6.895 # Unit: ksi
+    E = 2 * G * (1+poisson_ratio) # Unit:MPa
+
+    final_data = [stage,velocity,G,G2,E,FA]
+    final_data = zip(*final_data)
+    
+    # Write data to the CSV file
+    writer.writerow(['stage', 'shear wave velocity (m/s)', \
+                     'shear modulus (MPa)', 'shear modulus (ksi)',\
+                        'Elastic Modulus (MPa)','FA Index'])
+    writer.writerows(final_data)
+    # writer.writerow(['Data4', 'Data5', 'Data6'])
+    
+    # Move the cursor to the start of the StringIO buffer
+    output.seek(0)
+
+    # Send the buffer as a response
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment;filename=shear_wave_analysis.csv"}
+    )
 
 if __name__ == '__main__':
     # Create a process for the plotting function
