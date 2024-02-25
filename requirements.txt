@@ -1,4 +1,4 @@
-altgraph @ file:///System/Volumes/Data/SWE/Apps/DT/BuildRoots/BuildRoot2/ActiveBuildRoot/Library/Caches/com.apple.xbs/Sources/python3/python3-124/altgraph-0.17.2-py2.py3-none-any.whl
+altgraph==0.17.2
 appnope==0.1.3
 asttokens==2.4.1
 blinker==1.7.0
@@ -12,7 +12,7 @@ exceptiongroup==1.2.0
 executing==2.0.1
 Flask==3.0.2
 fonttools==4.49.0
-future @ file:///System/Volumes/Data/SWE/Apps/DT/BuildRoots/BuildRoot2/ActiveBuildRoot/Library/Caches/com.apple.xbs/Sources/python3/python3-124/future-0.18.2-py3-none-any.whl
+future==1.0.0
 gunicorn==20.0.4
 importlib-metadata==7.0.1
 importlib_resources==6.1.2
@@ -24,7 +24,7 @@ Jinja2==3.1.3
 jupyter_client==8.6.0
 jupyter_core==5.7.1
 kiwisolver==1.4.5
-macholib @ file:///System/Volumes/Data/SWE/Apps/DT/BuildRoots/BuildRoot2/ActiveBuildRoot/Library/Caches/com.apple.xbs/Sources/python3/python3-124/macholib-1.15.2-py2.py3-none-any.whl
+macholib==1.16.3
 MarkupSafe==2.1.5
 matplotlib==3.8.3
 matplotlib-inline==0.1.6
@@ -46,7 +46,7 @@ python-dateutil==2.8.2
 pytz==2024.1
 pyzmq==25.1.2
 scipy==1.12.0
-six @ file:///System/Volumes/Data/SWE/Apps/DT/BuildRoots/BuildRoot2/ActiveBuildRoot/Library/Caches/com.apple.xbs/Sources/python3/python3-124/six-1.15.0-py2.py3-none-any.whl
+six==1.16.0
 stack-data==0.6.3
 tornado==6.4
 traitlets==5.14.1
