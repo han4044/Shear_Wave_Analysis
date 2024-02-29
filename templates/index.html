@@ -142,7 +142,9 @@
             <!-- Choose stage to do detailed analysis -->
             <form id="StageSelection" action="/single_analysis" method="post">
                 <label for="stages">Current Stage:</label>
-                <select name="stages" id="stages">
+
+                <!--select name="stages" id="stages"-->
+                <select name="stages" id="stages" onchange="checkOptionSelected()">
                     {% if options|length ==0 %}
                         <option value="" disabled selected>Please upload files</option> <!-- Default display text -->
                     {% else %}
@@ -162,13 +164,11 @@
     
                 <label for="FA_index">FA Index:</label>
                 <input type="number" id="FA_index" name="FA_index" placeholder="(Default:500)">
-                {% if options|length ==0 %}
-                    <button type="submit" name="apply" disabled>Apply</button>
-                {% else %}
-                    <button type="submit" name="apply">Apply</button>
-                {% endif %}   
+
+                <button type="submit" name="apply" disabled>Apply</button>
             </form>
         </div>
+            
     
         <div class="block" id="block6">
             <!-- Display the image using the base64 data passed to the template --> 
@@ -186,6 +186,23 @@
 
 
     <script>
+            function checkOptionSelected() {
+                var select = document.getElementById('stages');
+                var applyButton = document.querySelector('button[name="apply"]');
+            
+                // Check if the select value is not the placeholder (assuming the placeholder has an empty value)
+                if (select.value) {
+                    applyButton.disabled = false; // Enable the Apply button
+                } else {
+                    applyButton.disabled = true; // Disable the Apply button if no valid option is selected
+                }
+            }
+            
+            // Call checkOptionSelected on page load to set the initial state of the Apply button
+            document.addEventListener('DOMContentLoaded', function() {
+                checkOptionSelected();
+            });
+
     function downloadOriginalImage() {
         // Use the base64 image data passed from Flask
         var imageData = "data:image/png;base64,{{ original_image_to_download }}";
@@ -299,6 +316,7 @@
                 input_hp.disabled = !checkbox_hp.checked;
                 input_lp.disabled = !checkbox_lp.checked;
             }
+
         </script>
 </body>
 
