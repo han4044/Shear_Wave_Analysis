@@ -23,6 +23,7 @@ use GET when you're requesting data and POST when you're submitting data to be p
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'supersecretkey'
 app.config['UPLOAD_FILES_FOLDER'] = 'static/files'
+os.makedirs(app.config['UPLOAD_FILES_FOLDER'], exist_ok=True)
 app.config['ORIGINAL_IMAGES'] = 'static/original_images'
 app.config['SINGLE_SIGNAL_IMAGES'] = 'static/single_signal_images'
 
